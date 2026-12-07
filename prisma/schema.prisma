@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum ToolStatus {
+  active     // актуальный инструмент
+  deprecated // устарел, не рекомендуется
+}
+
+enum LicenseType {
+  free        // бесплатный
+  open_source // открытый исходный код
+  freemium    // бесплатный базовый тариф
+  paid        // платный (может иметь ограниченное число лицензий)
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash")
+  role         Role     @default(user)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  loans Loan[]
+
+  @@map("users")
+}
+
+// Категория: редакторы, фреймворки, базы данных, тестирование и т.д.
+model Category {
+  id    Int    @id @default(autoincrement())
+  name  String @unique @db.VarChar(100)
+  tools Tool[]
+
+  @@map("categories")
+}
+
+// Платформа: Web, Desktop, CLI, Cloud
+model Platform {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique @db.VarChar(100)
+  description String? @db.VarChar(255)
+  tools       Tool[]
+
+  @@map("platforms")
+}
+
+model Tool {
+  id          Int         @id @default(autoincrement())
+  name        String      @unique @db.VarChar(150)
+  description String?     @db.VarChar(1000)
+  website     String?     @db.VarChar(255)
+  version     String?     @db.VarChar(50)
+  licenseType LicenseType @default(free) @map("license_type")
+  // seatsTotal = null: лицензий неограниченно; число: ограниченное количество мест
+  seatsTotal  Int?        @map("seats_total")
+  seatsUsed   Int         @default(0) @map("seats_used")
+  status      ToolStatus  @default(active)
+  categoryId  Int         @map("category_id")
+  platformId  Int         @map("platform_id")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+
+  category Category   @relation(fields: [categoryId], references: [id])
+  platform Platform   @relation(fields: [platformId], references: [id])
+  loans    Loan[]
+  tasks    TaskTool[]
+
+  @@index([categoryId])
+  @@index([platformId])
+  @@map("tools")
+}
+
+// Выдача лицензии на инструмент с ограниченным числом мест
+model Loan {
+  id         Int       @id @default(autoincrement())
+  toolId     Int       @map("tool_id")
+  userId     Int       @map("user_id")
+  issuedAt   DateTime  @default(now()) @map("issued_at") @db.Timestamp(6)
+  dueDate    DateTime  @map("due_date") @db.Timestamp(6)
+  returnedAt DateTime? @map("returned_at") @db.Timestamp(6)
+  note       String?   @db.VarChar(255)
+
+  tool Tool @relation(fields: [toolId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([toolId])
+  @@index([userId])
+  @@map("loans")
+}
+
+// Задача разработки, для которой подбираются инструменты
+model Task {
+  id          Int        @id @default(autoincrement())
+  name        String     @unique @db.VarChar(150)
+  description String?    @db.VarChar(500)
+  tools       TaskTool[]
+
+  @@map("tasks")
+}
+
+// Связь многие-ко-многим: какие инструменты подходят для задачи
+model TaskTool {
+  taskId     Int     @map("task_id")
+  toolId     Int     @map("tool_id")
+  isRequired Boolean @default(true) @map("is_required")
+  note       String? @db.VarChar(255)
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tool Tool @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, toolId])
+  @@index([toolId])
+  @@map("task_tools")
+}

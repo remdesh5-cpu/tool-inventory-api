@@ -1,0 +1,179 @@
+@host = http://localhost:3000
+# После login подставьте токены ниже
+@adminToken = PASTE_ADMIN_TOKEN
+@userToken = PASTE_USER_TOKEN
+
+### 1. Регистрация (роль всегда user, даже если передать role: admin)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "name": "Test User", "email": "test@example.com", "password": "Example123!", "role": "admin" }
+
+### 2. Вход admin -> accessToken
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@example.com", "password": "Admin12345!" }
+
+### 3. Вход user -> accessToken
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user@example.com", "password": "User12345!" }
+
+### 4. Текущий пользователь
+GET {{host}}/api/auth/me
+Authorization: Bearer {{userToken}}
+
+### --- Подбор инструментов под задачу ---
+
+### 5. Список задач (guest)
+GET {{host}}/api/tasks?search=API
+
+### 6. Подбор: обязательные и желательные, ready
+GET {{host}}/api/tasks/1
+
+### 7. Создать задачу (admin)
+POST {{host}}/api/tasks
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Настроить автоматические тесты", "description": "Запуск тестов при каждом изменении кода" }
+
+### 8. Добавить инструмент в задачу (admin)
+POST {{host}}/api/tasks/7/tools
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "toolId": 12, "isRequired": true, "note": "Фреймворк тестирования" }
+
+### 9. То же от имени user -> 403
+POST {{host}}/api/tasks/7/tools
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "toolId": 12 }
+
+### --- CRUD инструментов ---
+
+### 10. Список с фильтрами (guest)
+GET {{host}}/api/tools?licenseType=paid
+
+### 11. Один инструмент + связанные данные
+GET {{host}}/api/tools/2
+
+### 12. Создание без токена -> 401
+POST {{host}}/api/tools
+Content-Type: application/json
+
+{ "name": "Insomnia", "categoryId": 4, "platformId": 1 }
+
+### 13. Создание с токеном user -> 403
+POST {{host}}/api/tools
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "name": "Insomnia", "categoryId": 4, "platformId": 1 }
+
+### 14. Создание с токеном admin -> 201
+POST {{host}}/api/tools
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Insomnia", "categoryId": 4, "platformId": 1, "licenseType": "freemium", "version": "10", "website": "https://insomnia.rest" }
+
+### 15. Повтор -> 409 (название уникально)
+POST {{host}}/api/tools
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Insomnia", "categoryId": 4, "platformId": 1 }
+
+### 16. Невалидные данные -> 400
+POST {{host}}/api/tools
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "A", "categoryId": "x", "platformId": 1, "website": "not-a-url", "licenseType": "gold" }
+
+### 17. Изменение (PATCH): пометить устаревшим
+PATCH {{host}}/api/tools/19
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "deprecated" }
+
+### 18. Несуществующий -> 404
+GET {{host}}/api/tools/9999
+
+### 19. Удаление
+DELETE {{host}}/api/tools/19
+Authorization: Bearer {{adminToken}}
+
+### --- Лицензии (инструменты с ограниченным числом мест) ---
+
+### 20. Лицензия с userId в теле -> 400
+POST {{host}}/api/loans
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "toolId": 3, "dueDate": "2027-01-15", "userId": 1 }
+
+### 21. Получить лицензию DataGrip (владелец из JWT) -> 201
+POST {{host}}/api/loans
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "toolId": 3, "dueDate": "2027-01-15", "note": "Проектирование БД" }
+
+### 22. Повторно тот же инструмент -> 409
+POST {{host}}/api/loans
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "toolId": 3, "dueDate": "2027-01-15" }
+
+### 23. Бесплатный инструмент (лимита нет) -> 409
+POST {{host}}/api/loans
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "toolId": 1, "dueDate": "2027-01-15" }
+
+### 24. Мои лицензии
+GET {{host}}/api/loans/my?active=true
+Authorization: Bearer {{userToken}}
+
+### 25. Все лицензии: user -> 403
+GET {{host}}/api/loans
+Authorization: Bearer {{userToken}}
+
+### 26. Все лицензии: admin -> 200
+GET {{host}}/api/loans?active=true
+Authorization: Bearer {{adminToken}}
+
+### 27. Вернуть лицензию
+PATCH {{host}}/api/loans/2/return
+Authorization: Bearer {{userToken}}
+
+### 28. Повторный возврат -> 409
+PATCH {{host}}/api/loans/2/return
+Authorization: Bearer {{userToken}}
+
+### --- ИИ-помощник ---
+
+### 29. Включён ли помощник
+GET {{host}}/api/assistant/status
+
+### 30. Подбор без токена -> 401
+POST {{host}}/api/assistant
+Content-Type: application/json
+
+{ "query": "Нужен чат с авторизацией" }
+
+### 31. Подбор по описанию задачи
+POST {{host}}/api/assistant
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{ "query": "Нужен чат с авторизацией и хранением сообщений в базе данных" }
