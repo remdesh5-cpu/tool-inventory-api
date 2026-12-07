@@ -101,7 +101,7 @@ CREATE DATABASE tools_db OWNER tools_user;
 ### 3. Установка зависимостей и настройка окружения
 
 ```bash
-git clone <ссылка на репозиторий>
+git clone https://github.com/remdesh5-cpu/tool-inventory-api.git
 cd tool-inventory-api
 npm install
 cp .env.example .env     # Windows PowerShell: Copy-Item .env.example .env
